@@ -1,0 +1,400 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cres Shots AI Assistant</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #101010;
+      color: white;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+      text-align: center;
+      background: #1c1c1c;
+      border: 1px solid #333;
+      border-radius: 22px;
+      padding: 35px 25px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+    }
+
+    .logo {
+      color: #e32636;
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      margin-bottom: 5px;
+    }
+
+    .subtitle {
+      color: #aaa;
+      font-size: 14px;
+      margin-bottom: 30px;
+    }
+
+    .orb {
+      width: 125px;
+      height: 125px;
+      margin: 25px auto;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ff5965, #b90016 65%, #57000a);
+      box-shadow: 0 0 35px rgba(227,38,54,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 43px;
+      transition: 0.3s;
+    }
+
+    .orb.active {
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 15px rgba(227,38,54,0.4); }
+      50% { box-shadow: 0 0 45px rgba(227,38,54,0.9); }
+      100% { box-shadow: 0 0 15px rgba(227,38,54,0.4); }
+    }
+
+    #status {
+      color: #ff5965;
+      font-size: 16px;
+      font-weight: bold;
+      min-height: 24px;
+    }
+
+    .hint {
+      color: #aaa;
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 18px 0;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin: 25px 0;
+    }
+
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 14px 22px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #startButton {
+      background: #e32636;
+      color: white;
+    }
+
+    #stopButton {
+      background: #333;
+      color: white;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .conversation {
+      background: #111;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: left;
+      margin-top: 25px;
+      min-height: 90px;
+    }
+
+    .conversation h3 {
+      color: #e32636;
+      font-size: 13px;
+      margin-top: 0;
+    }
+
+    #heardText {
+      color: #ddd;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    .footer {
+      color: #777;
+      font-size: 12px;
+      margin-top: 25px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <div class="logo">CRES SHOTS</div>
+    <div class="subtitle">AI VOICE ASSISTANT</div>
+
+    <div class="orb" id="orb">🎙️</div>
+
+    <div id="status">Assistant is offline</div>
+
+    <p class="hint">
+      Press START LISTENING and say
+      <strong>"Cres"</strong> to wake me up.
+    </p>
+
+    <div class="buttons">
+      <button id="startButton">START LISTENING</button>
+      <button id="stopButton" disabled>STOP</button>
+    </div>
+
+    <section class="conversation">
+      <h3>WHAT I HEARD</h3>
+      <div id="heardText">Your voice commands will appear here.</div>
+    </section>
+
+    <div class="footer">
+      CRES SHOTS AI · YOUR BUSINESS ASSISTANT
+    </div>
+
+  </main>
+
+  <script>
+    const statusText = document.getElementById("status");
+    const heardText = document.getElementById("heardText");
+    const orb = document.getElementById("orb");
+    const startButton = document.getElementById("startButton");
+    const stopButton = document.getElementById("stopButton");
+
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    let recognition;
+    let listening = false;
+    let waitingForCommand = false;
+    let speaking = false;
+
+    if (!SpeechRecognition) {
+      statusText.textContent =
+        "Speech recognition is not supported in this browser.";
+      startButton.disabled = true;
+    } else {
+
+      recognition = new SpeechRecognition();
+
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.lang = "en-US";
+
+      recognition.onstart = function () {
+        statusText.textContent = "Listening for Cres...";
+        orb.classList.add("active");
+      };
+
+      recognition.onresult = function (event) {
+
+        for (
+          let i = event.resultIndex;
+          i < event.results.length;
+          i++
+        ) {
+
+          if (!event.results[i].isFinal) continue;
+
+          const transcript =
+            event.results[i][0].transcript.trim();
+
+          if (!transcript) continue;
+
+          heardText.textContent = transcript;
+
+          const lowerText = transcript.toLowerCase();
+          const wakeWord = /\bcres\b/i.test(lowerText);
+
+          if (waitingForCommand) {
+            waitingForCommand = false;
+            handleCommand(transcript);
+            return;
+          }
+
+          if (wakeWord) {
+
+            const command = transcript.replace(
+              /\bcres\b/i, ""
+            ).trim();
+
+            if (command.length > 0) {
+              handleCommand(command);
+            } else {
+              waitingForCommand = true;
+              statusText.textContent =
+                "Cres is awake. Speak your command.";
+
+              speak(
+                "Yes, I'm listening. What do you need?"
+              );
+            }
+          }
+        }
+      };
+
+      recognition.onerror = function (event) {
+
+        if (event.error === "not-allowed" ||
+            event.error === "service-not-allowed") {
+
+          statusText.textContent =
+            "Microphone permission denied. Check browser permissions.";
+
+          listening = false;
+          updateButtons();
+          return;
+        }
+
+        if (event.error === "no-speech") {
+          statusText.textContent =
+            "I didn't hear anything. Still listening...";
+          return;
+        }
+
+        statusText.textContent =
+          "Voice error: " + event.error;
+      };
+
+      recognition.onend = function () {
+
+        if (listening && !speaking) {
+          setTimeout(function () {
+            if (listening && !speaking) {
+              try {
+                recognition.start();
+              } catch (error) {
+                // Recognition may already be starting.
+              }
+            }
+          }, 300);
+        } else if (!listening) {
+          orb.classList.remove("active");
+        }
+      };
+    }
+
+    function updateButtons() {
+      startButton.disabled = listening;
+      stopButton.disabled = !listening;
+    }
+
+    function startListening() {
+
+      if (!recognition) return;
+
+      listening = true;
+      waitingForCommand = false;
+      updateButtons();
+
+      try {
+        recognition.start();
+      } catch (error) {
+        statusText.textContent =
+          "Could not start listening. Try again.";
+      }
+    }
+
+    function stopListening() {
+
+      listening = false;
+      waitingForCommand = false;
+      speaking = false;
+
+      if (recognition) {
+        recognition.stop();
+      }
+
+      window.speechSynthesis.cancel();
+
+      orb.classList.remove("active");
+      statusText.textContent = "Assistant is offline";
+
+      updateButtons();
+    }
+
+    function speak(message) {
+
+      if (!("speechSynthesis" in window)) return;
+
+      speaking = true;
+
+      window.speechSynthesis.cancel();
+
+      const speech =
+        new SpeechSynthesisUtterance(message);
+
+      speech.lang = "en-US";
+      speech.rate = 1;
+      speech.pitch = 1;
+
+      speech.onend = function () {
+        speaking = false;
+
+        if (listening && recognition) {
+          try {
+            recognition.start();
+          } catch (error) {
+            // Recognition may already be running.
+          }
+        }
+      };
+
+      window.speechSynthesis.speak(speech);
+    }
+
+    function handleCommand(command) {
+
+      heardText.textContent =
+        "Your command: " + command;
+
+      statusText.textContent =
+        "Command received. Gemini connection is the next step.";
+
+      speak(
+        "I heard your command. My Gemini connection is the next step."
+      );
+
+      // We will connect this function to your existing
+      // Apps Script Gemini backend in the next stage.
+    }
+
+    startButton.addEventListener(
+      "click", startListening
+    );
+
+    stopButton.addEventListener(
+      "click", stopListening
+    );
+
+  </script>
+
+</body>
+</html>
