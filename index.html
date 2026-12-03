@@ -370,31 +370,87 @@
       window.speechSynthesis.speak(speech);
     }
 
-    function handleCommand(command) {
+    
+function handleCommand(command) {
+  heardText.textContent = "You: " + command;
+  statusText.textContent = "Cres is thinking...";
 
-      heardText.textContent =
-        "Your command: " + command;
+  speaking = true;
 
-      statusText.textContent =
-        "Command received. Gemini connection is the next step.";
+  if (recognition) {
+    recognition.stop();
+  }
 
-      speak(
-        "I heard your command. My Gemini connection is the next step."
-      );
+  const callbackName =
+    "cresCallback_" + Date.now() + "_" +
+    Math.floor(Math.random() * 10000);
 
-      // We will connect this function to your existing
-      // Apps Script Gemini backend in the next stage.
-    }
+  const script = document.createElement("script");
 
-    startButton.addEventListener(
-      "click", startListening
-    );
+  const baseUrl =
+    "https://script.google.com/macros/s/AKfycbwXyF8OfT8eFW2APysOnArXfXg3JPZeSd4w6Zw3nZIwxXP55cViovLIMUlJaqOy2ncx8Q/exec";
 
-    stopButton.addEventListener(
-      "click", stopListening
-    );
+  let finished = false;
+  let timeoutId;
 
-  </script>
+  function cleanup() {
+    if (finished) return;
 
-</body>
-</html>
+    finished = true;
+    clearTimeout(timeoutId);
+    script.remove();
+    delete window[callbackName];
+  }
+
+  function deliverReply(result) {
+    if (finished) return;
+
+    cleanup();
+
+    const reply =
+      result && result.reply
+        ? result.reply
+        : "Sorry, I couldn't understand the response.";
+
+    heardText.textContent =
+      "You: " + command + "\n\nCres: " + reply;
+
+    statusText.textContent =
+      result && result.success
+        ? "Cres is speaking..."
+        : "Cres encountered a problem.";
+
+    speak(reply);
+  }
+
+  window[callbackName] = deliverReply;
+
+  const params = new URLSearchParams({
+    action: "ask",
+    prefix: callbackName,
+    question: command
+  });
+
+  script.src = baseUrl + "?" + params.toString();
+
+  script.onerror = function () {
+    if (finished) return;
+
+    cleanup();
+    statusText.textContent = "Connection failed.";
+
+    speak("I could not connect to my Gemini brain. Please try again.");
+  };
+
+  timeoutId = setTimeout(function () {
+    if (finished) return;
+
+    cleanup();
+    statusText.textContent = "Gemini response timed out.";
+
+    speak("I'm taking too long to respond. Please try again.");
+  }, 45000);
+
+  document.body.appendChild(script);
+}
+
