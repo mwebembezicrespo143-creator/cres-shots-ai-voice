@@ -195,7 +195,19 @@
     let listening = false;
     let waitingForCommand = false;
     let speaking = false;
+const CRES_SESSION_ID = (() => {
+  const key = "cresConversationId";
+  let id = sessionStorage.getItem(key);
 
+  if (!id) {
+    id = "cres_" + Date.now() + "_" +
+      Math.random().toString(36).substring(2, 12);
+
+    sessionStorage.setItem(key, id);
+  }
+
+  return id;
+})();
     if (!SpeechRecognition) {
       statusText.textContent =
         "Speech recognition is not supported in this browser.";
@@ -425,11 +437,12 @@ function handleCommand(command) {
 
   window[callbackName] = deliverReply;
 
-  const params = new URLSearchParams({
-    action: "ask",
-    prefix: callbackName,
-    question: command
-  });
+ const params = new URLSearchParams({
+  action: "ask",
+  prefix: callbackName,
+  question: command,
+  sessionId: CRES_SESSION_ID
+});
 
   script.src = baseUrl + "?" + params.toString();
 
