@@ -231,7 +231,7 @@
           heardText.textContent = transcript;
 
           const lowerText = transcript.toLowerCase();
-          const wakeWord = /\bcres\b/i.test(lowerText);
+          const wakeWord = /\b(cres|chris|kress)\b/i.test(lowerText);
 
           if (waitingForCommand) {
             waitingForCommand = false;
@@ -242,8 +242,8 @@
           if (wakeWord) {
 
             const command = transcript.replace(
-              /\bcres\b/i, ""
-            ).trim();
+  /\b(cres|chris|kress)\b/i, ""
+).trim();
 
             if (command.length > 0) {
               handleCommand(command);
